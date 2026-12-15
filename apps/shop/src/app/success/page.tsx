@@ -1,3 +1,4 @@
+import ClearCartOnMount from '@/components/cart/clear-cart-on-mount'
 import OrderLines from '@/components/order/order-lines'
 import OrderNotice from '@/components/order/order-notice'
 import PickupDetails from '@/components/order/pickup-details'
@@ -41,30 +42,41 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
     : params.session_id
 
   const state = await getSuccessPageState(sessionId)
+  // Stripe only redirects here after checkout, so clear the cart once the order
+  // is found, or when its details are temporarily unavailable.
+  const clearCart = state.kind === 'confirmed' || state.kind === 'api-error'
 
   if (state.kind !== 'confirmed') {
     const content = getFallbackContent(state.kind)
 
     return (
-      <OrderNotice
-        eyebrow={content.eyebrow}
-        title={content.title}
-        message={content.message}
-        actions={
-          <>
-            <ButtonLink href={shopRoutes.catalogue} fullWidth>
-              Retour à la boutique
-            </ButtonLink>
-            <ButtonLink href={shopRoutes.checkout} appearance="secondary" fullWidth>
-              Retour au paiement
-            </ButtonLink>
-          </>
-        }
-      />
+      <>
+        {clearCart ? <ClearCartOnMount /> : null}
+        <OrderNotice
+          eyebrow={content.eyebrow}
+          title={content.title}
+          message={content.message}
+          actions={
+            <>
+              <ButtonLink href={shopRoutes.catalogue} fullWidth>
+                Retour à la boutique
+              </ButtonLink>
+              <ButtonLink href={shopRoutes.checkout} appearance="secondary" fullWidth>
+                Retour au paiement
+              </ButtonLink>
+            </>
+          }
+        />
+      </>
     )
   }
 
-  return <ConfirmedOrder summary={state.summary} />
+  return (
+    <>
+      <ClearCartOnMount />
+      <ConfirmedOrder summary={state.summary} />
+    </>
+  )
 }
 
 async function getSuccessPageState(

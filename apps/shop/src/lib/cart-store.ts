@@ -1,4 +1,10 @@
-import { CART_STORAGE_KEY, parseStoredCart, writeStoredCart, type Cart } from '@/lib/cart'
+import {
+  CART_STORAGE_KEY,
+  clearStoredCart,
+  parseStoredCart,
+  writeStoredCart,
+  type Cart,
+} from '@/lib/cart'
 
 // Browser-only cart store backed by localStorage, read through
 // useSyncExternalStore so every component (header, drawer, catalogue) shares
@@ -60,5 +66,10 @@ export function getServerCartSnapshot(): Cart {
 
 export function updateCart(updater: (cart: Cart) => Cart) {
   writeStoredCart(updater(getCartSnapshot()))
+  notify()
+}
+
+export function clearCart() {
+  clearStoredCart()
   notify()
 }
