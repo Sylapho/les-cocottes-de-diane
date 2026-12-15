@@ -34,7 +34,7 @@ async function captureShopScreenshots(page: Page) {
   await capture(page, 'shop-cart-desktop.png')
 
   await page.getByRole('link', { name: 'Choisir mon retrait' }).click()
-  await expect(page.getByRole('heading', { name: 'Finaliser ma commande' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Votre commande/ })).toBeVisible()
   await page.locator('#nom').fill('Camille Martin')
   await page.locator('#email').fill('camille.martin@example.test')
   await page.locator('#tel').fill('06 12 34 56 78')

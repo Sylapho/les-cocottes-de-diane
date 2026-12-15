@@ -1,14 +1,15 @@
 'use client'
 
+import { useCart } from '@/components/cart/cart-provider'
+import SectionIntro from '@/components/layout/section-intro'
+import { Button, ButtonLink } from '@/components/ui/button'
+import { Feedback } from '@/components/ui/feedback'
+import { Field } from '@/components/ui/field'
+import { Select } from '@/components/ui/select'
 import type { CreateCommandePayload, PickupPoint, ShopArticle } from '@/lib/api'
 import { getCheckoutAnalyticsIdentifiers } from '@/lib/analytics'
-import {
-  buildCartLines,
-  clearStoredCart,
-  formatCurrency,
-  readStoredCart,
-  type Cart,
-} from '@/lib/cart'
+import { buildCartLines, clearStoredCart, formatCurrency } from '@/lib/cart'
+import { cx } from '@/lib/cx'
 import {
   findPickupPoint,
   formatPickupDateLabel,
@@ -18,6 +19,8 @@ import {
   isNextDayOrderingAllowed,
   isOrderDateAllowed,
 } from '@/lib/pickup-points'
+import { shopRoutes } from '@/lib/site-nav'
+import { useIsHydrated } from '@/lib/use-is-hydrated'
 import Link from 'next/link'
 import type * as React from 'react'
 import { useEffect, useMemo, useState } from 'react'
@@ -56,8 +59,7 @@ type ApiErrorPayload = {
   insufficientStock?: StockIssue[]
 }
 
-const inputClassName =
-  'min-h-12 rounded-2xl border border-[#e8e1e4] bg-white px-4 text-sm text-[#181014] shadow-sm outline-none transition focus:border-[#b5006e] focus:ring-4 focus:ring-[#fceef6]'
+const inlineLinkClassName = 'font-bold text-ink underline underline-offset-4'
 
 export default function CheckoutClient({
   articles,
@@ -69,8 +71,9 @@ export default function CheckoutClient({
   const [availabilityNow, setAvailabilityNow] = useState(
     () => new Date(initialNow),
   )
-  const [cart, setCart] = useState<Cart>({})
-  const [cartReady, setCartReady] = useState(false)
+  // The cart lives in localStorage: wait for hydration before rendering it.
+  const cartReady = useIsHydrated()
+  const { cart } = useCart()
 
   const [nom, setNom] = useState('')
   const [email, setEmail] = useState('')
@@ -90,7 +93,6 @@ export default function CheckoutClient({
 
   const lines = useMemo(() => buildCartLines(cart, articles), [cart, articles])
   const total = lines.reduce((sum, line) => sum + line.totalCents, 0)
-  const itemCount = lines.reduce((sum, line) => sum + line.quantite, 0)
 
   const selectedPickupPoint =
     findPickupPoint(pickupPoints, lieu) ?? firstPickupPoint
@@ -107,14 +109,7 @@ export default function CheckoutClient({
     ? dateRetrait
     : (pickupDateOptions[0] ?? '')
 
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      setCart(readStoredCart())
-      setCartReady(true)
-    }, 0)
-
-    return () => window.clearTimeout(handle)
-  }, [])
+  const nextDayOrderingAllowed = isNextDayOrderingAllowed(availabilityNow)
 
   useEffect(() => {
     let timeoutId: number
@@ -244,343 +239,251 @@ export default function CheckoutClient({
   }
 
   return (
-    <main className="min-h-screen bg-[linear-gradient(180deg,#fffafb_0%,#faf7f8_38%,#f7edf2_100%)] px-4 py-6 sm:py-8">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-6 rounded-[1.5rem] border border-[#f0dbe6] bg-white/85 p-5 shadow-sm backdrop-blur sm:p-6">
-          <Link
-            href="/"
-            className="inline-flex rounded-full bg-[#fceef6] px-4 py-2 text-sm font-bold text-[#8c0055] hover:text-[#5a0037]"
+    <main className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-8 px-5 py-10 lg:p-20">
+      <SectionIntro
+        level="h1"
+        eyebrow="Panier / Retrait / Paiement"
+        title={
+          <>
+            Votre commande,
+            <br />
+            tout simplement.
+          </>
+        }
+        description="Choisissez votre retrait puis renseignez vos coordonnées."
+      />
+
+      {!cartReady ? (
+        <p role="status" className="text-body text-muted">
+          Chargement du panier…
+        </p>
+      ) : lines.length === 0 ? (
+        <section
+          aria-labelledby="checkout-empty-title"
+          className="flex max-w-180 flex-col gap-6"
+        >
+          <h2 id="checkout-empty-title" className="font-serif text-h3 text-ink">
+            Votre panier est vide
+          </h2>
+          <p className="text-body text-muted">
+            Ajoutez au moins un produit avant de passer au paiement.
+          </p>
+          <ButtonLink href={shopRoutes.catalogue} className="w-full sm:w-70">
+            Voir les produits
+          </ButtonLink>
+        </section>
+      ) : (
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-16">
+          <form
+            id="checkout-form"
+            onSubmit={handleSubmit}
+            className="flex min-w-0 flex-1 flex-col gap-8 lg:max-w-180"
           >
-            ← Retour à la boutique
-          </Link>
-
-          <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
-            <div>
-              <p className="text-sm font-black uppercase tracking-[0.22em] text-[#b5006e]">
-                Click & Collect
+            <section aria-labelledby="checkout-step-pickup" className="flex flex-col gap-8">
+              <StepHeading id="checkout-step-pickup" step="01">
+                Votre retrait
+              </StepHeading>
+              <p className="text-body text-muted">
+                Seuls les points et les dates disponibles sont proposés.
               </p>
 
-              <h1 className="mt-2 text-3xl font-black tracking-tight text-[#181014] sm:text-4xl">
-                Finaliser ma commande
-              </h1>
+              {pickupPoints.length > 0 ? (
+                <Select
+                  id="lieu"
+                  label="Point de retrait"
+                  value={lieu}
+                  onChange={(event) => handlePickupPointChange(event.target.value)}
+                  hint={selectedPickupPoint?.schedule}
+                  required
+                >
+                  {pickupPoints.map((point) => {
+                    const value = formatPickupPoint(point)
 
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-[#7a6d73]">
-                Choisissez où et quand récupérer votre commande, renseignez vos
-                coordonnées, puis validez le paiement.
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-[#eee2e7] bg-white px-4 py-3 text-sm font-bold text-[#5a0037] shadow-sm">
-              Retrait local → Coordonnées → Paiement
-            </div>
-          </div>
-        </header>
-
-        {!cartReady ? (
-          <div className="rounded-[1.5rem] border border-[#eee2e7] bg-white p-8 shadow-sm">
-            <h2 className="text-xl font-black text-[#181014]">
-              Chargement du panier
-            </h2>
-            <p className="mt-2 text-sm text-[#7a6d73]">
-              Nous préparons les informations de votre commande.
-            </p>
-          </div>
-        ) : lines.length === 0 ? (
-          <div className="rounded-[1.5rem] border border-[#eee2e7] bg-white p-8 shadow-sm">
-            <h2 className="text-xl font-black text-[#181014]">
-              Votre panier est vide
-            </h2>
-            <p className="mt-2 text-sm text-[#7a6d73]">
-              Ajoutez au moins un produit avant de passer au paiement.
-            </p>
-            <Link
-              href="/boutique"
-              className="mt-5 inline-flex rounded-full bg-[#b5006e] px-5 py-3 text-sm font-bold text-white"
-            >
-              Voir les produits
-            </Link>
-          </div>
-        ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
-            <form
-              id="checkout-form"
-              onSubmit={handleSubmit}
-              className="grid gap-5 rounded-[1.5rem] border border-[#eee2e7] bg-white p-5 shadow-sm sm:p-6"
-            >
-              <section>
-                <StepHeader
-                  eyebrow="Étape 1"
-                  title="Choisir le retrait"
-                  description="Sélectionnez un point de retrait, puis une date compatible avec ce lieu."
-                />
-
-                {pickupPoints.length > 0 ? (
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    {pickupPoints.map((point) => {
-                      const value = formatPickupPoint(point)
-                      const selected = value === lieu
-
-                      return (
-                        <PickupPointCard
-                          key={value}
-                          point={point}
-                          selected={selected}
-                          onSelect={() => handlePickupPointChange(value)}
-                        />
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-                    Aucun point de retrait n’est disponible pour le moment.
-                  </div>
-                )}
-
-                <div className="mt-5 grid gap-1.5">
-                  <label
-                    htmlFor="dateRetrait"
-                    className="text-sm font-bold text-[#181014]"
-                  >
-                    Date disponible *
-                  </label>
-
-                  <select
-                    id="dateRetrait"
-                    value={selectedDateRetrait}
-                    onChange={(event) => setDateRetrait(event.target.value)}
-                    className={inputClassName}
-                    required
-                  >
-                    {pickupDateOptions.map((date) => (
-                      <option key={date} value={date}>
-                        {formatPickupDateLabel(date)}
+                    return (
+                      <option key={value} value={value}>
+                        {point.label}
                       </option>
-                    ))}
-                  </select>
+                    )
+                  })}
+                </Select>
+              ) : (
+                <Feedback tone="error">
+                  Aucun point de retrait n’est disponible pour le moment.
+                </Feedback>
+              )}
 
-                  <p className="text-xs leading-5 text-[#7a6d73]">
-                    Dates proposées uniquement le{' '}
-                    {getAllowedPickupWeekdays(selectedPickupPoint)} pour ce
-                    point de retrait.
-                  </p>
+              <div className="flex flex-col gap-4">
+                <Select
+                  id="dateRetrait"
+                  label="Date de retrait *"
+                  value={selectedDateRetrait}
+                  onChange={(event) => setDateRetrait(event.target.value)}
+                  hint={`Dates proposées uniquement le ${getAllowedPickupWeekdays(selectedPickupPoint)} pour ce point de retrait.`}
+                  required
+                >
+                  {pickupDateOptions.map((date) => (
+                    <option key={date} value={date}>
+                      {formatPickupDateLabel(date)}
+                    </option>
+                  ))}
+                </Select>
 
-                  <p
-                    aria-live="polite"
-                    className={`rounded-xl px-3 py-2 text-xs leading-5 ${
-                      isNextDayOrderingAllowed(availabilityNow)
-                        ? 'bg-[#faf7f8] text-[#5f5359]'
-                        : 'bg-amber-50 text-amber-900'
-                    }`}
-                  >
-                    {isNextDayOrderingAllowed(availabilityNow)
-                      ? 'Les commandes pour le lendemain sont possibles jusqu’à 14 h, heure de Paris.'
-                      : 'Il est désormais trop tard pour commander pour demain. La première date compatible suivante a été sélectionnée.'}
-                  </p>
-                </div>
-              </section>
-
-              <section className="border-t border-[#eee2e7] pt-5">
-                <StepHeader
-                  eyebrow="Étape 2"
-                  title="Vos coordonnées"
-                  description="Ces informations servent à confirmer la commande et à vous contacter uniquement si nécessaire."
-                />
-
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <Field
-                    className="sm:col-span-2"
-                    label="Nom et Prénom *"
-                    htmlFor="nom"
-                  >
-                    <input
-                      id="nom"
-                      value={nom}
-                      onChange={(event) => setNom(event.target.value)}
-                      autoComplete="name"
-                      className={inputClassName}
-                      required
-                    />
-                  </Field>
-
-                  <Field
-                    label="Email *"
-                    htmlFor="email"
-                    hint="Pour recevoir la confirmation de commande."
-                  >
-                    <input
-                      id="email"
-                      type="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      autoComplete="email"
-                      className={inputClassName}
-                      required
-                    />
-                  </Field>
-
-                  <Field
-                    label="Téléphone — optionnel"
-                    htmlFor="tel"
-                    hint="Utile uniquement en cas de problème sur le retrait."
-                  >
-                    <input
-                      id="tel"
-                      type="tel"
-                      value={tel}
-                      onChange={(event) => setTel(event.target.value)}
-                      autoComplete="tel"
-                      className={inputClassName}
-                    />
-                  </Field>
-                </div>
-              </section>
-
-              <section className="border-t border-[#eee2e7] pt-5">
-                <StepHeader
-                  eyebrow="Étape 3"
-                  title="Validation"
-                  description="Vérifiez votre retrait et votre panier avant d’être redirigé vers le paiement sécurisé."
-                />
-
-                <div className="mt-4 rounded-2xl bg-[#fceef6] p-4 text-sm leading-6 text-[#8c0055]">
-                  <p className="font-black text-[#5a0037]">
-                    Paiement par Stripe
-                  </p>
-                  <p>
-                    Vous serez redirigé vers une page de paiement sécurisée.
-                    Votre commande sera confirmée après validation du paiement.
-                  </p>
-                </div>
-
-                <div className="mt-3 rounded-2xl border border-[#f0dbe6] bg-white p-4 text-sm leading-6 text-[#4a3d43]">
-                  <p className="font-black text-[#181014]">
-                    Préparation de votre commande
-                  </p>
-                  <p>
-                    Certains produits peuvent nécessiter une préparation avant
-                    le retrait. La date proposée permet à l’équipe de préparer
-                    votre commande dans les meilleures conditions.
-                  </p>
-                </div>
-
-                <p className="mt-3 text-xs leading-5 text-[#7a6d73]">
-                  En continuant, vous acceptez les{' '}
-                  <Link href="/cgv" className="font-bold text-[#8c0055]">
-                    CGV
-                  </Link>{' '}
-                  et la{' '}
-                  <Link
-                    href="/confidentialite"
-                    className="font-bold text-[#8c0055]"
-                  >
-                    politique de confidentialité
-                  </Link>
-                  .
+                <p
+                  aria-live="polite"
+                  className={cx(
+                    'text-small',
+                    nextDayOrderingAllowed
+                      ? 'text-muted'
+                      : 'rounded-lg bg-blush p-4 text-ink',
+                  )}
+                >
+                  {nextDayOrderingAllowed
+                    ? 'Les commandes pour le lendemain sont possibles jusqu’à 14 h, heure de Paris.'
+                    : 'Il est désormais trop tard pour commander pour demain. La première date compatible suivante a été sélectionnée.'}
                 </p>
-              </section>
-
-              {error ? <CheckoutErrorNotice error={error} /> : null}
-            </form>
-
-            <aside className="rounded-[1.5rem] border border-[#eee2e7] bg-white p-5 shadow-sm lg:sticky lg:top-24">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold uppercase tracking-wide text-[#b5006e]">
-                    Récapitulatif
-                  </p>
-                  <h2 className="mt-1 text-2xl font-black text-[#181014]">
-                    Votre panier
-                  </h2>
-                </div>
-
-                <span className="rounded-full bg-[#fceef6] px-3 py-1 text-xs font-black text-[#8c0055]">
-                  {itemCount} article{itemCount > 1 ? 's' : ''}
-                </span>
               </div>
+            </section>
 
-              <ul className="mt-4 grid max-h-72 gap-3 overflow-y-auto pr-1">
+            <section
+              aria-labelledby="checkout-step-contact"
+              className="flex flex-col gap-8 border-t border-line pt-8"
+            >
+              <StepHeading id="checkout-step-contact" step="02">
+                Vos coordonnées
+              </StepHeading>
+
+              <Field
+                id="nom"
+                label="Nom complet *"
+                value={nom}
+                onChange={(event) => setNom(event.target.value)}
+                autoComplete="name"
+                placeholder="Votre nom et prénom"
+                required
+              />
+              <Field
+                id="email"
+                type="email"
+                label="Adresse e-mail *"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
+                placeholder="vous@exemple.fr"
+                hint="Pour recevoir la confirmation de commande."
+                required
+              />
+              <Field
+                id="tel"
+                type="tel"
+                label="Téléphone (facultatif)"
+                value={tel}
+                onChange={(event) => setTel(event.target.value)}
+                autoComplete="tel"
+                placeholder="Votre numéro de téléphone"
+                hint="Utile uniquement en cas de problème sur le retrait."
+              />
+
+              <p className="text-small text-muted">
+                Ces informations servent à traiter votre commande et à vous
+                contacter si nécessaire. Consultez notre{' '}
+                <Link href="/confidentialite" className={inlineLinkClassName}>
+                  politique de confidentialité
+                </Link>
+                .
+              </p>
+            </section>
+
+            <section
+              aria-labelledby="checkout-step-validation"
+              className="flex flex-col gap-8 border-t border-line pt-8"
+            >
+              <StepHeading id="checkout-step-validation" step="03">
+                Validation et paiement
+              </StepHeading>
+              <p className="text-small text-muted">
+                En continuant, vous acceptez les{' '}
+                <Link href="/cgv" className={inlineLinkClassName}>
+                  CGV
+                </Link>{' '}
+                et la{' '}
+                <Link href="/confidentialite" className={inlineLinkClassName}>
+                  politique de confidentialité
+                </Link>
+                , et confirmez le retrait au point sélectionné.
+              </p>
+              <Feedback>
+                Respectez la date de retrait choisie et conservez vos produits
+                selon les indications communiquées.
+              </Feedback>
+            </section>
+
+            {error ? <CheckoutErrorNotice error={error} /> : null}
+          </form>
+
+          <aside
+            aria-labelledby="checkout-summary-title"
+            className="flex flex-col gap-6 rounded-lg border border-line bg-paper p-6 lg:sticky lg:top-32 lg:w-108 lg:shrink-0"
+          >
+            <h2 id="checkout-summary-title" className="font-serif text-h3 text-ink">
+              Votre récapitulatif
+            </h2>
+
+            <dl className="flex flex-col gap-6 text-ink">
+              <div className="flex items-baseline justify-between gap-4 text-body">
+                <dt>Sous-total</dt>
+                <dd className="tabular-nums">{formatCurrency(total)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 border-t border-line pt-6 font-bold">
+                <dt className="text-label">Total TTC</dt>
+                <dd className="text-price tabular-nums">{formatCurrency(total)}</dd>
+              </div>
+            </dl>
+
+            <div className="flex flex-col gap-2 text-small">
+              <p className="text-label font-bold text-ink">Votre retrait</p>
+              <p className="text-ink">{selectedPickupPoint?.label ?? 'Non disponible'}</p>
+              <p className="text-muted">
+                {selectedDateRetrait ? formatPickupDateLabel(selectedDateRetrait) : '-'}
+                {selectedPickupPoint ? ` · ${selectedPickupPoint.schedule}` : ''}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <p className="text-label font-bold text-ink">Votre panier</p>
+              <ul className="flex flex-col gap-2 text-small">
                 {lines.map((line) => (
-                  <li
-                    key={line.article.id}
-                    className="flex items-start justify-between gap-3 border-b border-[#eee2e7] pb-3"
-                  >
-                    <div>
-                      <p className="font-bold text-[#181014]">
-                        {line.article.nom}
-                      </p>
-                      <p className="text-sm text-[#7a6d73]">
-                        {line.quantite} x{' '}
-                        {formatCurrency(line.article.prixCents)}
-                      </p>
-                    </div>
-
-                    <p className="font-black text-[#b5006e]">
+                  <li key={line.article.id} className="flex justify-between gap-4">
+                    <span className="text-ink">
+                      {line.quantite} × {line.article.nom}
+                    </span>
+                    <span className="shrink-0 text-muted tabular-nums">
                       {formatCurrency(line.totalCents)}
-                    </p>
+                    </span>
                   </li>
                 ))}
               </ul>
-
-              <Link
-                href="/boutique"
-                className="mt-3 inline-flex text-sm font-bold text-[#8c0055] hover:text-[#5a0037]"
-              >
+              <Link href={shopRoutes.cart} className={cx(inlineLinkClassName, 'w-fit text-small')}>
                 Modifier mon panier
               </Link>
+            </div>
 
-              <div className="mt-5 grid gap-3 rounded-2xl bg-[#faf7f8] p-4 text-sm">
-                <div className="grid gap-1">
-                  <span className="text-[#7a6d73]">Retrait</span>
-                  <span className="font-bold text-[#181014]">
-                    {selectedPickupPoint?.label ?? 'Non disponible'}
-                  </span>
-                  {selectedPickupPoint ? (
-                    <span className="text-xs text-[#7a6d73]">
-                      {selectedPickupPoint.schedule}
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="flex justify-between gap-4 border-t border-[#eee2e7] pt-3">
-                  <span className="text-[#7a6d73]">Date</span>
-                  <span className="text-right font-bold text-[#181014]">
-                    {selectedDateRetrait
-                      ? formatPickupDateLabel(selectedDateRetrait)
-                      : '-'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-5 flex items-center justify-between">
-                <span className="text-sm font-semibold text-[#7a6d73]">
-                  Total TTC
-                </span>
-                <strong className="text-3xl text-[#181014]">
-                  {formatCurrency(total)}
-                </strong>
-              </div>
-
-              <button
-                type="submit"
-                form="checkout-form"
-                disabled={loading || !selectedDateRetrait}
-                className="mt-5 w-full rounded-full bg-[#b5006e] px-5 py-4 text-sm font-black text-white shadow-sm transition hover:bg-[#8c0055] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loading
-                  ? 'Préparation du paiement...'
-                  : 'Continuer vers le paiement sécurisé'}
-              </button>
-
-              <p className="mt-3 text-center text-xs leading-5 text-[#7a6d73]">
-                Total à payer :{' '}
-                <span className="font-black text-[#181014]">
-                  {formatCurrency(total)}
-                </span>
-              </p>
-            </aside>
-          </div>
-        )}
-      </div>
+            <Button
+              type="submit"
+              form="checkout-form"
+              fullWidth
+              loading={loading}
+              loadingLabel="Préparation du paiement…"
+              disabled={!selectedDateRetrait}
+            >
+              Payer et confirmer mon retrait
+            </Button>
+            <p className="text-small text-muted">
+              Vous allez être redirigé vers Stripe, notre prestataire de paiement
+              sécurisé. Votre commande sera confirmée après validation du paiement.
+            </p>
+          </aside>
+        </div>
+      )}
     </main>
   )
 }
@@ -823,122 +726,42 @@ function unique(values: string[]) {
 
 function CheckoutErrorNotice({ error }: { error: CheckoutError }) {
   return (
-    <div
-      role="alert"
-      className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-    >
-      <p className="font-black text-red-900">{error.title}</p>
-      <p className="mt-1 leading-6">{error.message}</p>
+    <Feedback tone="error" live>
+      <div className="flex flex-col gap-3">
+        <p className="font-bold">{error.title}</p>
+        <p>{error.message}</p>
 
-      {error.details?.length ? (
-        <ul className="mt-3 grid gap-1.5 pl-4">
-          {error.details.map((detail) => (
-            <li key={detail} className="list-disc">
-              {detail}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+        {error.details?.length ? (
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-small">
+            {error.details.map((detail) => (
+              <li key={detail}>{detail}</li>
+            ))}
+          </ul>
+        ) : null}
 
-      {error.actionHref && error.actionLabel ? (
-        <Link
-          href={error.actionHref}
-          className="mt-4 inline-flex rounded-full bg-red-700 px-4 py-2 text-xs font-black text-white transition hover:bg-red-800"
-        >
-          {error.actionLabel}
-        </Link>
-      ) : null}
-    </div>
+        {error.actionHref && error.actionLabel ? (
+          <Link href={error.actionHref} className="w-fit font-bold underline underline-offset-4">
+            {error.actionLabel}
+          </Link>
+        ) : null}
+      </div>
+    </Feedback>
   )
 }
 
-function PickupPointCard({
-  point,
-  selected,
-  onSelect,
-}: {
-  point: PickupPoint
-  selected: boolean
-  onSelect: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={`rounded-2xl border p-4 text-left shadow-sm transition ${
-        selected
-          ? 'border-[#b5006e] bg-[#fceef6] ring-4 ring-[#fceef6]'
-          : 'border-[#eee2e7] bg-[#faf7f8] hover:border-[#b5006e] hover:bg-white'
-      }`}
-    >
-      <span className="flex items-start justify-between gap-3">
-        <span>
-          <span className="block text-sm font-black text-[#181014]">
-            {point.label}
-          </span>
-          <span className="mt-1 block text-sm text-[#7a6d73]">
-            {point.schedule}
-          </span>
-        </span>
-
-        <span
-          className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-black ${
-            selected
-              ? 'bg-[#b5006e] text-white'
-              : 'border border-[#e8e1e4] bg-white text-transparent'
-          }`}
-        >
-          ✓
-        </span>
-      </span>
-    </button>
-  )
-}
-
-function StepHeader({
-  eyebrow,
-  title,
-  description,
-}: {
-  eyebrow: string
-  title: string
-  description: string
-}) {
-  return (
-    <div>
-      <p className="text-sm font-bold uppercase tracking-wide text-[#b5006e]">
-        {eyebrow}
-      </p>
-      <h2 className="mt-1 text-2xl font-black text-[#181014]">{title}</h2>
-      <p className="mt-1 max-w-2xl text-sm leading-6 text-[#7a6d73]">
-        {description}
-      </p>
-    </div>
-  )
-}
-
-function Field({
-  label,
-  htmlFor,
-  hint,
-  className,
+function StepHeading({
+  id,
+  step,
   children,
 }: {
-  label: string
-  htmlFor: string
-  hint?: string
-  className?: string
+  id: string
+  step: string
   children: React.ReactNode
 }) {
   return (
-    <div className={`grid gap-1.5 ${className ?? ''}`}>
-      <label htmlFor={htmlFor} className="text-sm font-bold text-[#181014]">
-        {label}
-      </label>
-
-      {hint ? <p className="text-xs text-[#7a6d73]">{hint}</p> : null}
-
+    <h2 id={id} className="flex gap-3 font-serif text-h3 text-ink">
+      <span aria-hidden="true">{step}</span>
       {children}
-    </div>
+    </h2>
   )
 }

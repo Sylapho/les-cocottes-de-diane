@@ -241,7 +241,11 @@ Fiche produit et panier :
 - **`ProductPurchase`** (`src/components/shop/`) : quantité + « Ajouter au panier », plafonnée par ce qu'il reste avant la limite du panier ; confirmation « C'est ajouté » annoncée avec un lien « Voir mon panier ». Bouton « Indisponible » si le stock est nul.
 - **Page panier** (`/panier`, non indexée) : lignes `CartLine` en variante `responsive` (une ligne par produit sur desktop, empilée sur mobile), mention produits frais, « Continuer mes achats », récapitulatif (sous-total, total TTC, « Choisir mon retrait »). Les prix viennent du catalogue chargé côté serveur ; le contenu du panier n'est rendu qu'après hydratation.
 
-La progression de commande arrive avec les lots suivants de la refonte.
+Commande :
+
+- **Checkout** (`/checkout`, `CheckoutClient`) : trois étapes numérotées (01 Votre retrait, 02 Vos coordonnées, 03 Validation et paiement) avec `Select` / `Field`, et récapitulatif collant sur desktop (totaux, retrait choisi, lignes du panier, « Payer et confirmer mon retrait »). Le panier est lu dans le store partagé après hydratation (`useIsHydrated`). La logique de commande (règle des 14 h, revalidation de la date à l'envoi, messages d'erreur de l'API) est indépendante de la mise en page.
+
+Les pages de confirmation, d'annulation et de suivi arrivent avec le lot suivant de la refonte.
 
 ## Do's and Don'ts
 
