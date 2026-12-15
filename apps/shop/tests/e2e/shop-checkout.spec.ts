@@ -14,7 +14,7 @@ test('checkout displays an empty cart state', async ({ page }) => {
   ).toBeVisible()
   await expect(page.getByRole('link', { name: 'Voir les produits' })).toHaveAttribute(
     'href',
-    '/#produits',
+    '/boutique',
   )
 })
 
@@ -60,29 +60,16 @@ test('shop user can add a product and create a checkout session', async ({
   page,
   request,
 }) => {
-  await page.goto('/')
+  await page.goto('/boutique')
 
   await expect(
-    page.getByRole('heading', { name: 'Produits disponibles' }),
+    page.getByRole('heading', { level: 1, name: /À chaque envie/ }),
   ).toBeVisible()
-  const terrinesTrigger = page.getByRole('button', {
-    name: /^Terrines\s+1 produit$/,
-  })
 
-  await expect(terrinesTrigger).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  )
-
-  await terrinesTrigger.click()
-
-  await expect(terrinesTrigger).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
+  await page.getByRole('button', { name: 'Terrines', exact: true }).click()
 
   await expect(
-    page.getByText('Terrine de volaille', { exact: true }),
+    page.getByRole('link', { name: 'Terrine de volaille', exact: true }),
   ).toBeVisible()
 
   await page

@@ -1,9 +1,8 @@
-// Central storefront routes. The catalogue and cart entries move to /boutique
-// and /panier with the next redesign lots.
+// Central storefront routes. The cart entry moves to /panier with redesign lot 3.
 export const shopRoutes = {
   home: '/',
-  catalogue: '/#produits',
-  cart: '/',
+  catalogue: '/boutique',
+  cart: '/boutique',
   checkout: '/checkout',
   pickup: '/click-and-collect',
   tracking: '/suivi',
@@ -12,7 +11,7 @@ export const shopRoutes = {
 export const contactEmail = 'contact@lescocottesdediane.fr'
 
 export const mainNavigation = [
-  { href: shopRoutes.catalogue, label: 'La boutique', match: '/' },
+  { href: shopRoutes.catalogue, label: 'La boutique', match: shopRoutes.catalogue },
   { href: shopRoutes.pickup, label: 'Comment retirer ?', match: shopRoutes.pickup },
   { href: shopRoutes.tracking, label: 'Suivre ma commande', match: shopRoutes.tracking },
 ] as const

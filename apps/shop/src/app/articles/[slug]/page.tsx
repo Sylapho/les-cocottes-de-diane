@@ -194,7 +194,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Link
-              href="/#produits"
+              href="/boutique"
               className="rounded-full bg-[#b5006e] px-6 py-3 text-center text-sm font-black text-white shadow-sm transition hover:bg-[#8c0055]"
             >
               Commander ce produit

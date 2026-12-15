@@ -19,8 +19,8 @@ test('generates the README and portfolio screenshot set', async ({ page }) => {
 })
 
 async function captureShopScreenshots(page: Page) {
-  await page.goto('/#produits')
-  await expect(page.getByRole('heading', { name: 'Produits disponibles' })).toBeVisible()
+  await page.goto('/boutique#produits')
+  await expect(page.getByRole('heading', { name: /À chaque envie/ })).toBeVisible()
   await page.evaluate(() => {
     const section = document.querySelector<HTMLElement>('#produits')
     window.scrollTo(0, Math.max(0, (section?.offsetTop ?? 0) - 90))
@@ -30,10 +30,10 @@ async function captureShopScreenshots(page: Page) {
   await addProduct(page, 'Terrine de poulet normande')
   await addProduct(page, 'Cordon bleu x2')
   await page.getByRole('button', { name: 'Panier (2)' }).click()
-  await expect(page.getByRole('heading', { name: 'Votre commande' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Votre panier' })).toBeVisible()
   await capture(page, 'shop-cart-desktop.png')
 
-  await page.getByRole('link', { name: 'Continuer vers le paiement' }).click()
+  await page.getByRole('link', { name: 'Choisir mon retrait' }).click()
   await expect(page.getByRole('heading', { name: 'Finaliser ma commande' })).toBeVisible()
   await page.locator('#nom').fill('Camille Martin')
   await page.locator('#email').fill('camille.martin@example.test')
