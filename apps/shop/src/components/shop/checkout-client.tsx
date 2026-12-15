@@ -156,7 +156,7 @@ export default function CheckoutClient({
       setError({
         title: 'Panier vide',
         message: 'Ajoutez au moins un produit avant de passer au paiement.',
-        actionHref: '/#produits',
+        actionHref: '/boutique',
         actionLabel: 'Voir les produits',
       })
       return
@@ -294,7 +294,7 @@ export default function CheckoutClient({
               Ajoutez au moins un produit avant de passer au paiement.
             </p>
             <Link
-              href="/#produits"
+              href="/boutique"
               className="mt-5 inline-flex rounded-full bg-[#b5006e] px-5 py-3 text-sm font-bold text-white"
             >
               Voir les produits
@@ -522,7 +522,7 @@ export default function CheckoutClient({
               </ul>
 
               <Link
-                href="/#produits"
+                href="/boutique"
                 className="mt-3 inline-flex text-sm font-bold text-[#8c0055] hover:text-[#5a0037]"
               >
                 Modifier mon panier
@@ -595,7 +595,7 @@ async function readCheckoutError(response: Response): Promise<CheckoutError> {
       message:
         'Certains produits ne sont plus disponibles dans les quantités demandées.',
       details: stockIssues.map(formatStockIssue),
-      actionHref: '/#produits',
+      actionHref: '/boutique',
       actionLabel: 'Ajuster mon panier',
     }
   }
@@ -662,7 +662,7 @@ async function readCheckoutError(response: Response): Promise<CheckoutError> {
       title: 'Panier à mettre à jour',
       message:
         'Un produit de votre panier n’est plus disponible à la commande.',
-      actionHref: '/#produits',
+      actionHref: '/boutique',
       actionLabel: 'Modifier mon panier',
     }
   }

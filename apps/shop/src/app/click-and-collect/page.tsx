@@ -95,7 +95,7 @@ export default async function ClickAndCollectPage() {
           depuis la boutique.
         </p>
         <Link
-          href="/#produits"
+          href="/boutique"
           className="inline-flex rounded-full bg-[#b5006e] px-5 py-3 text-sm font-black text-white transition hover:bg-[#8c0055]"
         >
           Voir les produits disponibles

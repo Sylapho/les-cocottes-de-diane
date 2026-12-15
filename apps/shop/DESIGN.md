@@ -225,7 +225,17 @@ Structure commune (rendue par le layout racine) :
 
 Les routes de navigation sont centralisées dans `src/lib/site-nav.ts`.
 
-La carte produit et la progression de commande arrivent avec les lots suivants de la refonte.
+Catalogue :
+
+- **`SectionIntro`** (`src/components/layout/`) : eyebrow framboise, titre serif (`h1` de page ou `h2` de section), description atténuée, contenu optionnel à droite.
+- **`ProductCard`** (`src/components/shop/`) : photo ou icône cocotte sur fond sable, nom (serif sur desktop), catégorie (desktop), prix, bouton « Ajouter + » → « ✓ Ajouté » pendant 2 s, « Indisponible » si le stock est nul. Le nom et la photo mènent à la fiche produit.
+- **`ShopClient`** : grille 2 colonnes (mobile) / 4 colonnes (desktop), chips de catégories défilantes, recherche (nom, description, ingrédients, allergènes) en variante `full` ; variante `preview` (accueil) limitée à 4 produits. Logique de tri et de filtre dans `src/lib/catalogue.ts`.
+
+Pages : `/` accueil éditorial (hero, bandeau de services, aperçu du catalogue, étapes de commande, retrait), `/boutique` catalogue complet.
+
+Le visuel du hero (`public/images/hero-ambiance.jpg`) est généré par IA et provisoire ; sa légende indique qu'il ne représente pas les produits vendus.
+
+La progression de commande arrive avec les lots suivants de la refonte.
 
 ## Do's and Don'ts
 

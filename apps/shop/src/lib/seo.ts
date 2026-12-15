@@ -15,6 +15,11 @@ export const publicStaticRoutes = [
     changeFrequency: 'daily',
   },
   {
+    path: '/boutique',
+    priority: 0.9,
+    changeFrequency: 'daily',
+  },
+  {
     path: '/click-and-collect',
     priority: 0.8,
     changeFrequency: 'monthly',
