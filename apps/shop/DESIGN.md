@@ -251,6 +251,11 @@ Commande :
 
 Composants dans `src/components/order/` ; libellés de statut, progression et format de date dans `src/lib/order-status.ts`.
 
+Pages éditoriales :
+
+- **Comment retirer ?** (`/click-and-collect`) : « Votre panier, près de chez vous. », quatre étapes numérotées, rappel « retrait uniquement », cartes des points de retrait (`label` + `schedule` venant de l'API ; texte de repli si l'API est indisponible), produits frais, retard de retrait (e-mail de contact), « Découvrir les produits ».
+- **Pages légales** (`/mentions-legales`, `/cgv`, `/confidentialite`, `/cookies`) : gabarit `LegalPage` (`src/components/shop/legal-page.tsx`) avec intro « Informations pratiques », navigation entre pages sur fond blush (`LegalNav`, page courante en `aria-current="page"`) et colonne de lecture de 840 px. `LegalSection` : titre H3 + texte muted, séparées par un filet ; `LegalNotice` : encart blush avec icône info (variante `danger` en texte d'erreur). Le texte juridique vit dans chaque page et ne dépend pas de la mise en page.
+
 ## Do's and Don'ts
 
 ### Do:
