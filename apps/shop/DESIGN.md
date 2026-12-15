@@ -235,6 +235,12 @@ Pages : `/` accueil éditorial (hero, bandeau de services, aperçu du catalogue,
 
 Le visuel du hero (`public/images/hero-ambiance.jpg`) est généré par IA et provisoire ; sa légende indique qu'il ne représente pas les produits vendus.
 
+Fiche produit et panier :
+
+- **Fiche produit** (`/articles/[slug]`) : fil d'Ariane « Boutique / catégorie », photo ou icône cocotte sur fond sable (carrée sur mobile, 640×600 sur desktop), catégorie, nom, prix TTC, badge de disponibilité, puis sections Description, Ingrédients et Allergènes séparées par un filet (une section vide n'est pas affichée).
+- **`ProductPurchase`** (`src/components/shop/`) : quantité + « Ajouter au panier », plafonnée par ce qu'il reste avant la limite du panier ; confirmation « C'est ajouté » annoncée avec un lien « Voir mon panier ». Bouton « Indisponible » si le stock est nul.
+- **Page panier** (`/panier`, non indexée) : lignes `CartLine` en variante `responsive` (une ligne par produit sur desktop, empilée sur mobile), mention produits frais, « Continuer mes achats », récapitulatif (sous-total, total TTC, « Choisir mon retrait »). Les prix viennent du catalogue chargé côté serveur ; le contenu du panier n'est rendu qu'après hydratation.
+
 La progression de commande arrive avec les lots suivants de la refonte.
 
 ## Do's and Don'ts

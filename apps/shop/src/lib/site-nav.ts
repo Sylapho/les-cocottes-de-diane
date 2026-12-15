@@ -1,8 +1,8 @@
-// Central storefront routes. The cart entry moves to /panier with redesign lot 3.
+// Central storefront routes.
 export const shopRoutes = {
   home: '/',
   catalogue: '/boutique',
-  cart: '/boutique',
+  cart: '/panier',
   checkout: '/checkout',
   pickup: '/click-and-collect',
   tracking: '/suivi',

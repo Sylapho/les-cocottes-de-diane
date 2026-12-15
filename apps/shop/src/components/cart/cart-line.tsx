@@ -3,6 +3,7 @@
 import { QuantityControl } from '@/components/ui/quantity-control'
 import type { ShopArticle } from '@/lib/api'
 import { formatCurrency, MAX_CART_QUANTITY } from '@/lib/cart'
+import { cx } from '@/lib/cx'
 import { getImageUrl } from '@/lib/image-url'
 import { CookingPot } from 'lucide-react'
 import Image from 'next/image'
@@ -14,6 +15,11 @@ type CartLineProps = {
   onDecrease: () => void
   onIncrease: () => void
   onRemove: () => void
+  /**
+   * stacked: always one column (cart drawer).
+   * responsive: one column on mobile, a single row from lg (cart page).
+   */
+  layout?: 'stacked' | 'responsive'
 }
 
 export default function CartLine({
@@ -23,12 +29,19 @@ export default function CartLine({
   onDecrease,
   onIncrease,
   onRemove,
+  layout = 'stacked',
 }: CartLineProps) {
   const imageUrl = getImageUrl(article.imageUrl)
+  const responsive = layout === 'responsive'
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-start gap-4">
+    <div
+      className={cx(
+        'flex flex-col gap-6',
+        responsive && 'lg:flex-row lg:items-start lg:justify-between',
+      )}
+    >
+      <div className={cx('flex items-start gap-4', responsive && 'lg:w-100 lg:shrink-0')}>
         <div className="relative flex size-22 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sand">
           {imageUrl ? (
             <Image
@@ -61,7 +74,12 @@ export default function CartLine({
           </button>
         </div>
       </div>
-      <div className="flex items-center justify-between gap-6">
+      <div
+        className={cx(
+          'flex items-center justify-between gap-6',
+          responsive && 'lg:w-74 lg:shrink-0',
+        )}
+      >
         <QuantityControl
           value={quantity}
           onDecrease={onDecrease}
