@@ -4,8 +4,8 @@ test('success page shows a confirmed order with pickup and recap', async ({ page
   await page.goto('/success?session_id=cs_test_confirmed')
 
   await expect(page.getByRole('heading', { level: 1, name: /Merci pour/ })).toBeVisible()
-  await expect(page.getByText('Paiement confirmé', { exact: true })).toBeVisible()
-  await expect(page.getByText('Référence : CMD-2026-0042')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Paiement confirmé', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText('Référence : CMD-2026-0042')).toBeVisible()
 
   const pickup = page.getByRole('region', { name: 'Votre retrait' })
   await expect(pickup.getByText('Marche de Gaillon - Mardi matin, 8h-12h')).toBeVisible()
@@ -29,8 +29,8 @@ test('success page does not claim payment before it is confirmed', async ({ page
   await expect(
     page.getByRole('heading', { level: 1, name: 'Commande bien reçue.' }),
   ).toBeVisible()
-  await expect(page.getByText('Paiement en cours', { exact: true })).toBeVisible()
-  await expect(page.getByText(/Total payé/)).toHaveCount(0)
+  await expect(page.getByRole('main').getByText('Paiement en cours', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(/Total payé/)).toHaveCount(0)
 })
 
 test('success page explains an unknown session', async ({ page }) => {
@@ -57,7 +57,7 @@ test('tracking page shows the order progress', async ({ page }) => {
   await expect(steps).toHaveCount(3)
   await expect(steps.nth(1)).toHaveAttribute('aria-current', 'step')
 
-  await expect(page.getByText(/Total TTC : 17,80\s€/)).toBeVisible()
+  await expect(page.getByRole('main').getByText(/Total TTC : 17,80\s€/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Actualiser le suivi' })).toHaveAttribute(
     'href',
     '/suivi?token=track-ready',
