@@ -158,3 +158,40 @@ test('checkout shows stock errors returned by the API', async ({ page }) => {
     '/boutique',
   )
 })
+
+test('cart is kept after a cancelled payment and cleared once the order is confirmed', async ({
+  page,
+}) => {
+  await page.goto('/boutique')
+  await page.getByRole('button', { name: 'Ajouter Terrine de volaille au panier' }).click()
+  await expect(page.getByRole('button', { name: 'Panier (1)' })).toBeVisible()
+
+  await page.goto('/checkout')
+  await page.locator('#nom').fill('Marie Dupont')
+  await page.locator('#email').fill('marie@example.fr')
+  await page.getByRole('button', { name: 'Payer et confirmer mon retrait' }).click()
+  await page.waitForURL(`${mockApiBaseUrl}/stripe/checkout-session`)
+
+  // Stripe sends the customer to /cancel when they abandon the payment.
+  await page.goto('/panier')
+  await expect(
+    page.getByRole('list', { name: 'Produits du panier' }).getByText('Terrine de volaille'),
+  ).toBeVisible()
+
+  await page.goto('/success?session_id=cs_test_confirmed')
+  await expect(page.getByRole('heading', { level: 1, name: /Merci pour/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Panier (0)' })).toBeVisible()
+  expect(await page.evaluate(() => window.localStorage.getItem('localco-shop-cart'))).toBeNull()
+})
+
+test('an unknown confirmation link does not clear the cart', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('localco-shop-cart', JSON.stringify({ 1: 1 }))
+  })
+
+  await page.goto('/success?session_id=cs_test_unknown')
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Impossible de retrouver cette commande' }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Panier (1)' })).toBeVisible()
+})

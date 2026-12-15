@@ -8,7 +8,7 @@ import { Field } from '@/components/ui/field'
 import { Select } from '@/components/ui/select'
 import type { CreateCommandePayload, PickupPoint, ShopArticle } from '@/lib/api'
 import { getCheckoutAnalyticsIdentifiers } from '@/lib/analytics'
-import { buildCartLines, clearStoredCart, formatCurrency } from '@/lib/cart'
+import { buildCartLines, formatCurrency } from '@/lib/cart'
 import { cx } from '@/lib/cx'
 import {
   findPickupPoint,
@@ -229,7 +229,8 @@ export default function CheckoutClient({
         return
       }
 
-      clearStoredCart()
+      // Keep the cart until the payment succeeds: it is cleared on /success,
+      // so a cancelled Stripe payment brings the customer back to their cart.
       window.location.assign(checkout.url)
     } catch (err) {
       setError(getNetworkCheckoutError(err))
