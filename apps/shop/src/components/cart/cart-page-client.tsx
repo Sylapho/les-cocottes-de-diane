@@ -5,21 +5,9 @@ import { Feedback } from '@/components/ui/feedback'
 import type { ShopArticle } from '@/lib/api'
 import { buildCartLines, formatCurrency } from '@/lib/cart'
 import { shopRoutes } from '@/lib/site-nav'
-import { useSyncExternalStore } from 'react'
+import { useIsHydrated } from '@/lib/use-is-hydrated'
 import CartLine from './cart-line'
 import { useCart } from './cart-provider'
-
-const subscribeNoop = () => () => {}
-
-// The cart lives in localStorage: render nothing cart-specific until hydrated,
-// so the server-rendered empty cart never flashes for returning customers.
-function useIsHydrated() {
-  return useSyncExternalStore(
-    subscribeNoop,
-    () => true,
-    () => false,
-  )
-}
 
 export default function CartPageClient({ articles }: { articles: ShopArticle[] }) {
   const hydrated = useIsHydrated()

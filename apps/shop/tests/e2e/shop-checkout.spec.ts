@@ -87,7 +87,7 @@ test('shop user can add a product and create a checkout session', async ({
   await page.getByRole('link', { name: 'Choisir mon retrait' }).click()
 
   await expect(
-    page.getByRole('heading', { name: 'Finaliser ma commande' }),
+    page.getByRole('heading', { level: 1, name: /Votre commande/ }),
   ).toBeVisible()
   await expect(page.getByText('Terrine de volaille')).toBeVisible()
 
@@ -121,4 +121,40 @@ test('shop user can add a product and create a checkout session', async ({
     lignes: [{ articleId: 1, quantite: 1 }],
   })
   expect(checkout.payload.dateRetrait).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+})
+
+test('checkout shows stock errors returned by the API', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('localco-shop-cart', JSON.stringify({ 1: 5 }))
+  })
+  await page.route('**/api/commandes/checkout', (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        statusCode: 409,
+        message: {
+          message: 'Stock insuffisant',
+          insufficientStock: [{ nom: 'Terrine de volaille', requested: 5, sellableStock: 4 }],
+        },
+      }),
+    }),
+  )
+
+  await page.goto('/checkout')
+  await expect(page.getByText('5 × Terrine de volaille')).toBeVisible()
+
+  await page.locator('#nom').fill('Marie Dupont')
+  await page.locator('#email').fill('marie@example.fr')
+  await page.getByRole('button', { name: 'Payer et confirmer mon retrait' }).click()
+
+  const alert = page.getByRole('alert')
+  await expect(alert.getByText('Stock insuffisant')).toBeVisible()
+  await expect(
+    alert.getByText('Terrine de volaille : 5 demandés, 4 disponibles'),
+  ).toBeVisible()
+  await expect(alert.getByRole('link', { name: 'Ajuster mon panier' })).toHaveAttribute(
+    'href',
+    '/boutique',
+  )
 })
