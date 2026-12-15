@@ -15,6 +15,14 @@ import {
   siteName,
 } from '@/lib/seo'
 import { getImageUrl } from '@/lib/image-url'
+import { getArticleCategory } from '@/lib/article-categories'
+import { isArticleAvailable } from '@/lib/catalogue'
+import { shopRoutes } from '@/lib/site-nav'
+import ProductPurchase from '@/components/shop/product-purchase'
+import { ButtonLink } from '@/components/ui/button'
+import { AvailabilityBadge } from '@/components/ui/availability-badge'
+import { Feedback } from '@/components/ui/feedback'
+import { CookingPot } from 'lucide-react'
 
 type ArticlePageProps = {
   params: Promise<{
@@ -81,10 +89,19 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
   const description = getArticleSeoDescription(article)
   const imageUrl = getArticleImageUrl(article)
-  const displayImageUrl = getImageUrl(article.imageUrl) ?? '/logo.svg'
+  const displayImageUrl = getImageUrl(article.imageUrl)
+  const category = getArticleCategory(article.category)
+  const available = isArticleAvailable(article)
+  const details = [
+    { id: 'product-description', title: 'Description', content: article.description },
+    { id: 'product-ingredients', title: 'Ingrédients', content: article.ingredients },
+    { id: 'product-allergens', title: 'Allergènes', content: article.allergenes },
+  ].filter((detail): detail is typeof detail & { content: string } =>
+    Boolean(detail.content?.trim()),
+  )
   const articleUrl = getAbsoluteShopUrl(canonicalPath)
   const availability =
-    article.stock > 0
+    available
       ? 'https://schema.org/InStock'
       : 'https://schema.org/OutOfStock'
   const productJsonLd = {
@@ -119,7 +136,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         '@type': 'ListItem',
         position: 1,
         name: 'Boutique',
-        item: getAbsoluteShopUrl('/'),
+        item: getAbsoluteShopUrl(shopRoutes.catalogue),
       },
       {
         '@type': 'ListItem',
@@ -131,7 +148,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   }
 
   return (
-    <main className="min-h-screen bg-[#faf7f8]">
+    <main className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-8 px-5 py-10 lg:p-20">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={getJsonLdScript(productJsonLd)}
@@ -141,73 +158,77 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         dangerouslySetInnerHTML={getJsonLdScript(breadcrumbJsonLd)}
       />
 
-      <article className="mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-[0.95fr_1.05fr] lg:items-start lg:py-12">
-        <div className="relative min-h-80 overflow-hidden rounded-[1.5rem] border border-[#f0dbe6] bg-white shadow-sm">
-          <Image
-            src={displayImageUrl}
-            alt={article.nom}
-            fill
-            sizes="(max-width: 1024px) 100vw, 520px"
-            className={article.imageUrl ? 'object-cover' : 'object-contain p-10'}
-            priority
-          />
-        </div>
-
-        <div>
-          <nav aria-label="Fil d'Ariane" className="text-sm font-bold text-[#7a6d73]">
-            <Link href="/" className="hover:text-[#b5006e]">
+      <nav aria-label="Fil d'Ariane" className="text-small text-muted">
+        <ol className="flex flex-wrap items-center gap-2">
+          <li>
+            <Link href={shopRoutes.catalogue} className="underline-offset-4 hover:underline">
               Boutique
             </Link>
-            <span aria-hidden="true"> / </span>
-            <span className="text-[#181014]">{article.nom}</span>
-          </nav>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>{category.name}</li>
+        </ol>
+      </nav>
 
-          <p className="mt-6 text-sm font-black uppercase tracking-[0.22em] text-[#b5006e]">
-            Produit Click & Collect
-          </p>
-          <h1 className="mt-3 text-4xl font-black tracking-tight text-[#181014] sm:text-5xl">
-            {article.nom}
-          </h1>
+      <article className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-16">
+        <div className="relative flex aspect-square w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sand lg:aspect-640/600 lg:w-1/2">
+          {displayImageUrl ? (
+            <Image
+              src={displayImageUrl}
+              alt={article.nom}
+              fill
+              sizes="(min-width: 1024px) 640px, 100vw"
+              className="object-cover"
+              priority
+            />
+          ) : (
+            <CookingPot
+              aria-hidden="true"
+              className="size-20 text-ink"
+              strokeWidth={1}
+            />
+          )}
+        </div>
 
-          <p className="mt-4 max-w-2xl text-base leading-7 text-[#4a3d43]">
-            {description}
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <p className="text-3xl font-black text-[#b5006e]">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <p className="text-eyebrow font-bold uppercase text-raspberry">{category.name}</p>
+          <h1 className="font-serif text-h2 text-ink lg:text-h1">{article.nom}</h1>
+          <div className="flex flex-col gap-2">
+            <p className="text-price font-bold text-ink tabular-nums">
               {formatCurrencyFromCents(article.prixCents)}
             </p>
-            <p className="rounded-full bg-white px-4 py-2 text-sm font-black text-[#4a3d43] shadow-sm">
-              {article.stock > 0 ? 'Disponible' : 'Indisponible'}
-            </p>
+            <p className="text-small text-muted">Prix TTC</p>
           </div>
+          <AvailabilityBadge status={available ? 'available' : 'unavailable'} />
 
-          <dl className="mt-6 grid gap-3 rounded-[1.5rem] border border-[#eee2e7] bg-white p-5 text-sm shadow-sm">
-            {article.ingredients ? (
-              <ArticleDetail label="Ingrédients" value={article.ingredients} />
-            ) : null}
-            {article.allergenes ? (
-              <ArticleDetail label="Allergènes" value={article.allergenes} />
-            ) : null}
-            <ArticleDetail label="Retrait" value="Commande en Click & Collect uniquement." />
-          </dl>
+          <ProductPurchase
+            article={{ id: article.id, nom: article.nom, stock: article.stock }}
+          />
 
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <Link
-              href="/boutique"
-              className="rounded-full bg-[#b5006e] px-6 py-3 text-center text-sm font-black text-white shadow-sm transition hover:bg-[#8c0055]"
+          {details.map((detail) => (
+            <section
+              key={detail.title}
+              aria-labelledby={detail.id}
+              className="flex flex-col gap-6 border-t border-line pt-6"
             >
-              Commander ce produit
-            </Link>
-            <Link
-              href="/click-and-collect"
-              className="rounded-full border border-[#e8e1e4] bg-white px-6 py-3 text-center text-sm font-black text-[#5a0037] transition hover:border-[#b5006e]"
-            >
-              Infos retrait
-            </Link>
-          </div>
+              <h2 id={detail.id} className="text-label font-bold text-ink">
+                {detail.title}
+              </h2>
+              <p className="whitespace-pre-line text-body text-muted">{detail.content}</p>
+            </section>
+          ))}
+
+          <Feedback>Le lieu et la date de retrait sont choisis lors de la commande.</Feedback>
         </div>
       </article>
+
+      <ButtonLink
+        href={shopRoutes.catalogue}
+        appearance="secondary"
+        className="w-full sm:w-70"
+      >
+        Voir tous les produits
+      </ButtonLink>
     </main>
   )
 }
@@ -220,13 +241,4 @@ async function getArticleBySlug(slug: string) {
   const articles = await getShopArticles()
 
   return articles.find((article) => article.id === articleId) ?? null
-}
-
-function ArticleDetail({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid gap-1 border-b border-[#eee2e7] pb-3 last:border-b-0 last:pb-0">
-      <dt className="font-black text-[#181014]">{label}</dt>
-      <dd className="leading-6 text-[#7a6d73]">{value}</dd>
-    </div>
-  )
 }
