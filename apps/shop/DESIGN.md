@@ -245,7 +245,11 @@ Commande :
 
 - **Checkout** (`/checkout`, `CheckoutClient`) : trois étapes numérotées (01 Votre retrait, 02 Vos coordonnées, 03 Validation et paiement) avec `Select` / `Field`, et récapitulatif collant sur desktop (totaux, retrait choisi, lignes du panier, « Payer et confirmer mon retrait »). Le panier est lu dans le store partagé après hydratation (`useIsHydrated`). La logique de commande (règle des 14 h, revalidation de la date à l'envoi, messages d'erreur de l'API) est indépendante de la mise en page.
 
-Les pages de confirmation, d'annulation et de suivi arrivent avec le lot suivant de la refonte.
+- **Confirmation** (`/success`) : pastille de validation (paiement confirmé uniquement), « Merci pour votre commande. », référence, `PickupDetails` + récapitulatif (« Total payé » seulement si le paiement est confirmé, sinon « Total TTC »), « Et maintenant ? » avec « Suivre ma commande ».
+- **Suivi** (`/suivi?token=`) : titre selon le statut, `OrderProgress` (En préparation → Prête au retrait → Retirée, étape courante en `aria-current="step"`, pas d'étapes pour une commande annulée), `PickupDetails`, lignes de commande, contact, « Actualiser le suivi » (lien rechargeant la page).
+- **Annulation** (`/cancel`) et états de repli (lien manquant, commande introuvable, API indisponible) : gabarit `OrderNotice` (intro, message, actions).
+
+Composants dans `src/components/order/` ; libellés de statut, progression et format de date dans `src/lib/order-status.ts`.
 
 ## Do's and Don'ts
 

@@ -42,12 +42,12 @@ async function captureShopScreenshots(page: Page) {
   await capture(page, 'shop-checkout-desktop.png')
 
   await page.goto('/suivi?token=portfolio-order-ready')
-  await expect(page.getByRole('heading', { name: /Commande CMD-/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /On s’occupe/ })).toBeVisible()
   await capture(page, 'shop-order-tracking-desktop.png')
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: /Des produits frais/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Le goût des/ })).toBeVisible()
   await capture(page, 'shop-home-mobile.png')
 }
 

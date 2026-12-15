@@ -1,6 +1,12 @@
-import { formatCurrencyFromCents } from '@/lib/money'
-import Link from 'next/link'
+import OrderLines from '@/components/order/order-lines'
+import OrderNotice from '@/components/order/order-notice'
+import PickupDetails from '@/components/order/pickup-details'
+import { ButtonLink } from '@/components/ui/button'
 import { getCheckoutSummary, type CheckoutSummary } from '@/lib/api'
+import { formatCurrencyFromCents } from '@/lib/money'
+import { getPaymentStatusLabel } from '@/lib/order-status'
+import { shopRoutes } from '@/lib/site-nav'
+import { Check } from 'lucide-react'
 import type { Metadata } from 'next'
 
 type SuccessPageProps = {
@@ -36,17 +42,29 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
 
   const state = await getSuccessPageState(sessionId)
 
-  return (
-    <main className="min-h-screen bg-[linear-gradient(180deg,#fffafb_0%,#faf7f8_42%,#f7edf2_100%)] px-4 py-6 sm:py-10">
-      <div className="mx-auto grid max-w-6xl gap-6">
-        {state.kind === 'confirmed' ? (
-          <ConfirmedOrder summary={state.summary} />
-        ) : (
-          <FallbackConfirmation kind={state.kind} />
-        )}
-      </div>
-    </main>
-  )
+  if (state.kind !== 'confirmed') {
+    const content = getFallbackContent(state.kind)
+
+    return (
+      <OrderNotice
+        eyebrow={content.eyebrow}
+        title={content.title}
+        message={content.message}
+        actions={
+          <>
+            <ButtonLink href={shopRoutes.catalogue} fullWidth>
+              Retour à la boutique
+            </ButtonLink>
+            <ButtonLink href={shopRoutes.checkout} appearance="secondary" fullWidth>
+              Retour au paiement
+            </ButtonLink>
+          </>
+        }
+      />
+    )
+  }
+
+  return <ConfirmedOrder summary={state.summary} />
 }
 
 async function getSuccessPageState(
@@ -66,242 +84,81 @@ async function getSuccessPageState(
 }
 
 function ConfirmedOrder({ summary }: { summary: CheckoutSummary }) {
-  const paymentStatus = getPaymentStatus(summary.paiementStatut)
-  const orderStatus = getOrderStatus(summary.statut)
   const isPaymentConfirmed = summary.paiementStatut === 'confirme'
+  const trackingHref = `${shopRoutes.tracking}?token=${encodeURIComponent(summary.trackingToken)}`
 
   return (
-    <>
-      <section className="overflow-hidden rounded-[1.75rem] border border-[#f0dbe6] bg-white shadow-sm">
-        <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1fr_360px] lg:items-stretch">
-          <div>
-            <p className="text-sm font-black uppercase tracking-[0.22em] text-[#b5006e]">
-              Paiement {paymentStatus.label.toLowerCase()}
-            </p>
+    <main className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-8 px-5 py-10 lg:p-20">
+      {isPaymentConfirmed ? (
+        <div aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-blush text-ink">
+          <Check className="size-8" strokeWidth={1.5} />
+        </div>
+      ) : null}
 
-            <h1 className="mt-3 text-4xl font-black tracking-tight text-[#181014] sm:text-5xl">
-              {isPaymentConfirmed
-                ? 'Commande confirmée'
-                : 'Commande bien reçue'}
-            </h1>
+      <div className="flex flex-col gap-8">
+        <p className="text-eyebrow font-bold uppercase text-raspberry">
+          Paiement {getPaymentStatusLabel(summary.paiementStatut).toLowerCase()}
+        </p>
+        <h1 className="font-serif text-h2 text-ink lg:text-h1">
+          {isPaymentConfirmed ? (
+            <>
+              Merci pour
+              <br />
+              votre commande.
+            </>
+          ) : (
+            'Commande bien reçue.'
+          )}
+        </h1>
+        <p className="text-body text-muted">
+          Vous pouvez retrouver le détail de votre commande et suivre sa préparation.
+        </p>
+        <p className="text-label font-bold text-ink">Référence : {summary.reference}</p>
+      </div>
 
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-[#7a6d73] sm:text-base sm:leading-7">
-              Merci pour votre commande. Nous préparons votre retrait Click &
-              Collect avec les informations renseignées au paiement.
-            </p>
+      <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+        <PickupDetails lieu={summary.lieu} dateRetrait={summary.dateRetrait} />
 
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                href="/"
-                className="rounded-full bg-[#b5006e] px-5 py-3 text-sm font-black text-white shadow-sm transition hover:bg-[#8c0055]"
-              >
-                Retour à la boutique
-              </Link>
-              <Link
-                href={`/suivi?token=${encodeURIComponent(summary.trackingToken)}`}
-                className="rounded-full border border-[#b5006e] bg-white px-5 py-3 text-sm font-black text-[#5a0037] transition hover:bg-[#fceef6]"
-              >
-                Suivre ma commande
-              </Link>
-              <Link
-                href="/click-and-collect"
-                className="rounded-full border border-[#e8e1e4] bg-white px-5 py-3 text-sm font-black text-[#5a0037] transition hover:border-[#b5006e]"
-              >
-                Infos retrait
-              </Link>
-            </div>
-          </div>
+        <section
+          aria-labelledby="order-recap-title"
+          className="flex flex-col gap-6 rounded-lg bg-paper p-6 text-ink"
+        >
+          <h2 id="order-recap-title" className="font-serif text-h3">
+            Récapitulatif
+          </h2>
+          <OrderLines
+            lines={summary.lignes}
+            emptyMessage="Le détail des produits n’est pas disponible, mais votre paiement a bien été pris en compte."
+          />
+          <p className="flex items-baseline justify-between gap-4 border-t border-line pt-6 text-price font-bold">
+            <span>{isPaymentConfirmed ? 'Total payé' : 'Total TTC'}</span>
+            <span className="tabular-nums">{formatCurrencyFromCents(summary.totalTtcCents)}</span>
+          </p>
+        </section>
+      </div>
 
-          <div className="rounded-[1.5rem] bg-[#fceef6] p-5">
-            <p className="text-sm font-black uppercase tracking-wide text-[#8c0055]">
-              Récapitulatif
-            </p>
-            <dl className="mt-4 grid gap-3 text-sm">
-              <SummaryRow label="Commande" value={summary.reference} />
-              <SummaryRow
-                label="Total TTC"
-                value={formatCurrency(summary.totalTtcCents)}
-              />
-              <SummaryRow label="Paiement" value={paymentStatus.label} />
-              <SummaryRow label="Statut" value={orderStatus.label} />
-            </dl>
-          </div>
+      <section aria-labelledby="next-steps-title" className="flex flex-col gap-8">
+        <h2 id="next-steps-title" className="font-serif text-h3 text-ink">
+          Et maintenant ?
+        </h2>
+        <div className="flex flex-col gap-2 text-body text-muted">
+          <p>{getEmailStepText(summary)}</p>
+          <p>
+            Consultez votre suivi pour connaître le statut de préparation. Retrouvez le
+            lieu et la date choisis dans votre récapitulatif.
+          </p>
+        </div>
+        <div className="flex w-full flex-col gap-4 sm:w-75">
+          <ButtonLink href={trackingHref} fullWidth>
+            Suivre ma commande
+          </ButtonLink>
+          <ButtonLink href={shopRoutes.catalogue} appearance="secondary" fullWidth>
+            Retour à la boutique
+          </ButtonLink>
         </div>
       </section>
-
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
-        <section className="rounded-[1.75rem] border border-[#eee2e7] bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-sm font-black uppercase tracking-wide text-[#b5006e]">
-                Détails
-              </p>
-              <h2 className="text-2xl font-black text-[#181014]">
-                Produits commandés
-              </h2>
-            </div>
-            <p className="text-sm font-bold text-[#7a6d73]">
-              {summary.lignes.length} ligne
-              {summary.lignes.length > 1 ? 's' : ''}
-            </p>
-          </div>
-
-          {summary.lignes.length > 0 ? (
-            <ul className="mt-5 grid gap-3">
-              {summary.lignes.map((line) => (
-                <li
-                  key={`${line.nom}-${line.quantite}-${line.prixUnitCents}`}
-                  className="grid gap-3 rounded-2xl border border-[#eee2e7] p-4 sm:grid-cols-[1fr_auto] sm:items-center"
-                >
-                  <div>
-                    <p className="font-black text-[#181014]">{line.nom}</p>
-                    <p className="mt-1 text-sm text-[#7a6d73]">
-                      {line.quantite} x {formatCurrency(line.prixUnitCents)}
-                    </p>
-                  </div>
-                  <p className="font-black text-[#b5006e]">
-                    {formatCurrency(line.totalCents)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-5 rounded-2xl bg-[#faf7f8] p-4 text-sm leading-6 text-[#7a6d73]">
-              Le détail des produits n’est pas disponible, mais votre paiement a
-              bien été pris en compte.
-            </p>
-          )}
-        </section>
-
-        <aside className="grid gap-6">
-          <section className="rounded-[1.75rem] border border-[#eee2e7] bg-white p-5 shadow-sm">
-            <p className="text-sm font-black uppercase tracking-wide text-[#b5006e]">
-              Click & Collect
-            </p>
-            <h2 className="mt-1 text-2xl font-black text-[#181014]">
-              Votre retrait
-            </h2>
-
-            <dl className="mt-4 grid gap-3 text-sm">
-              <SummaryRow label="Lieu" value={summary.lieu} />
-              <SummaryRow
-                label="Date"
-                value={
-                  summary.dateRetrait
-                    ? formatDate(summary.dateRetrait)
-                    : 'Date à confirmer'
-                }
-              />
-            </dl>
-
-            <div className="mt-5 rounded-2xl bg-[#faf7f8] p-4 text-sm leading-6 text-[#4a3d43]">
-              Présentez-vous au point de retrait choisi avec votre nom de
-              commande. Les commandes sont uniquement disponibles en Click &
-              Collect : aucune livraison à domicile n’est proposée.
-            </div>
-          </section>
-
-          <section className="rounded-[1.75rem] border border-[#eee2e7] bg-white p-5 shadow-sm">
-            <p className="text-sm font-black uppercase tracking-wide text-[#b5006e]">
-              Prochaines étapes
-            </p>
-            <ol className="mt-4 grid gap-3">
-              <StepItem title="Confirmation" text={getEmailStepText(summary)} />
-              <StepItem
-                title="Préparation"
-                text="La boutique prépare les produits sélectionnés pour le créneau prévu."
-              />
-              <StepItem
-                title="Retrait"
-                text="Récupérez votre commande au lieu choisi, sans livraison à domicile."
-              />
-            </ol>
-          </section>
-        </aside>
-      </div>
-    </>
+    </main>
   )
-}
-
-function FallbackConfirmation({
-  kind,
-}: {
-  kind: Exclude<SuccessPageState['kind'], 'confirmed'>
-}) {
-  const content = getFallbackContent(kind)
-
-  return (
-    <section className="mx-auto grid min-h-[70vh] w-full max-w-2xl place-items-center text-center">
-      <div className="rounded-[1.75rem] border border-[#eee2e7] bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-sm font-black uppercase tracking-[0.22em] text-[#b5006e]">
-          {content.eyebrow}
-        </p>
-        <h1 className="mt-3 text-4xl font-black tracking-tight text-[#181014]">
-          {content.title}
-        </h1>
-        <p className="mt-4 text-sm leading-6 text-[#7a6d73]">
-          {content.message}
-        </p>
-
-        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-          <Link
-            href="/"
-            className="rounded-full bg-[#b5006e] px-5 py-3 text-sm font-black text-white shadow-sm transition hover:bg-[#8c0055]"
-          >
-            Retour à la boutique
-          </Link>
-          <Link
-            href="/checkout"
-            className="rounded-full border border-[#e8e1e4] bg-white px-5 py-3 text-sm font-black text-[#5a0037] transition hover:border-[#b5006e]"
-          >
-            Retour au paiement
-          </Link>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function SummaryRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 border-b border-[#eee2e7] pb-2 last:border-b-0 last:pb-0">
-      <dt className="text-[#7a6d73]">{label}</dt>
-      <dd className="text-right font-black text-[#181014]">{value}</dd>
-    </div>
-  )
-}
-
-function StepItem({ title, text }: { title: string; text: string }) {
-  return (
-    <li className="rounded-2xl bg-[#faf7f8] p-4">
-      <p className="font-black text-[#181014]">{title}</p>
-      <p className="mt-1 text-sm leading-6 text-[#7a6d73]">{text}</p>
-    </li>
-  )
-}
-
-function getPaymentStatus(status: CheckoutSummary['paiementStatut']) {
-  const labels: Record<CheckoutSummary['paiementStatut'], { label: string }> = {
-    confirme: { label: 'Confirmé' },
-    en_attente: { label: 'En cours' },
-    a_verifier: { label: 'À vérifier' },
-    annule: { label: 'Annulé' },
-  }
-
-  return labels[status]
-}
-
-function getOrderStatus(status: string) {
-  const labels: Record<string, { label: string }> = {
-    paiement_en_attente: { label: 'Paiement en attente' },
-    paiement_a_verifier: { label: 'Paiement à vérifier' },
-    nouvelle: { label: 'En préparation' },
-    preparee: { label: 'Prête au retrait' },
-    traitee: { label: 'Retirée' },
-    annulee: { label: 'Annulée' },
-  }
-
-  return labels[status] ?? { label: 'En cours' }
 }
 
 function getEmailStepText(summary: CheckoutSummary) {
@@ -339,17 +196,4 @@ function getFallbackContent(
     message:
       'Cette page s’ouvre normalement après un paiement validé. Pour finaliser une commande, retournez au panier puis relancez le paiement.',
   }
-}
-
-function formatCurrency(value: number) {
-  return formatCurrencyFromCents(value)
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date(value))
 }
